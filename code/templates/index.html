@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quelle heure est-il ?</title>
+  <!-- Bootstrap : une seule ligne, et tout le style est disponible -->
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+
+  <nav class="navbar bg-primary" data-bs-theme="dark">
+    <div class="container">
+      <span class="navbar-brand">Mon site</span>
+    </div>
+  </nav>
+
+  <main class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm text-center">
+          <div class="card-header">Heure du serveur</div>
+          <div class="card-body">
+            <p id="heure" class="display-4 fw-bold text-primary">{{ heure }}</p>
+            <span class="badge text-bg-success">mise à jour chaque seconde</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // le même script qu'à l'étape 4 : Bootstrap ne change rien au JavaScript
+    async function mettreAJourHeure() {
+      const reponse = await fetch("/api/heure");
+      const heure = await reponse.text();
+      document.getElementById("heure").textContent = heure;
+      console.log("Heure reçue du serveur :", heure);
+    }
+    setInterval(mettreAJourHeure, 1000);
+  </script>
+</body>
+</html>
