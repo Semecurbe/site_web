@@ -1,0 +1,965 @@
+---
+title: "Comprendre comment fonctionne un site web"
+subtitle: "Tutoriel pas à pas avec Python, Flask, JavaScript, Bootstrap et SQLite"
+date: 2026-12-11
+date-format: long
+lang: fr
+toc: true
+toc-depth: 2
+toc-title: "Sommaire"
+format:
+  html:
+    theme: cosmo
+    embed-resources: true
+    toc-location: left
+    code-copy: true
+    code-overflow: wrap
+  pdf:
+    documentclass: scrartcl
+    papersize: a4
+    geometry:
+      - margin=2cm
+    fontsize: 10pt
+    pdf-engine: xelatex
+    mainfont: "DejaVu Serif"
+    sansfont: "DejaVu Sans"
+    monofont: "DejaVu Sans Mono"
+    monofontoptions:
+      - Scale=0.85
+    colorlinks: true
+---
+
+Ce tutoriel te fait construire un petit site web, étape par étape, pour comprendre **ce qui se passe vraiment** entre ton navigateur et un serveur. Tout le code est fourni : tu le copies, tu le lances, et surtout tu **observes**. Pas besoin de comprendre chaque ligne : le but est de savoir **qui fait quoi, et quand**.
+
+À la fin, ton site aura :
+
+- une page qui affiche l'heure et se met à jour toute seule ;
+- un bouton qui affiche les caractéristiques du processeur ;
+- un formulaire de contact dont les messages sont enregistrés dans une base de données.
+
+::: {.callout-note title="Ce qu'il te faut"}
+- Un ordinateur sous **Linux** (Ubuntu, Debian…) : l'étape 6 lit un fichier propre à Linux.
+- **Python 3**, déjà présent sur Linux.
+- Un éditeur de texte, par exemple **VS Code**.
+- Un navigateur : **Firefox** ou **Chrome**.
+- Une connexion Internet, pour installer Flask et charger Bootstrap.
+:::
+
+::: {.callout-tip title="La méthode : deux fenêtres côte à côte"}
+Pendant tout le tutoriel, garde **le terminal** (où tourne le serveur) à côté du **navigateur**. À chaque action dans le navigateur, regarde ce qui s'affiche dans le terminal : c'est là que tout se comprend.
+:::
+
+## Introduction : un site web, c'est deux programmes qui se parlent
+
+Quand tu ouvres un site, deux programmes travaillent ensemble :
+
+- le **frontend** (« le devant ») tourne **dans ton navigateur** ;
+- le **backend** (« l'arrière ») tourne **sur le serveur**, un ordinateur qui attend les demandes.
+
+Sur Internet, ces deux programmes sont sur deux ordinateurs différents, parfois à des milliers de kilomètres. Dans ce tutoriel, les deux tournent sur **ton propre ordinateur**, qui joue les deux rôles à la fois. Le principe reste exactement le même.
+
+### Le frontend : ce que tu vois
+
+C'est tout ce que le navigateur reçoit, puis affiche. Il est toujours écrit avec les trois mêmes langages :
+
+| Langage        | Rôle                                                         | Image          |
+|----------------|--------------------------------------------------------------|----------------|
+| **HTML**       | le contenu : titres, textes, boutons, formulaires            | le squelette   |
+| **CSS**        | l'apparence : couleurs, tailles, mise en page                | les vêtements  |
+| **JavaScript** | les réactions : clics, mises à jour, échanges avec le serveur | les muscles    |
+
+Pour l'apparence, tu utiliseras **Bootstrap** : du CSS tout prêt. On donne des noms de classes aux éléments, et ils deviennent jolis, sur ordinateur comme sur téléphone (on dit *responsive*). Le JavaScript, lui, restera très simple : quelques lignes, sans bibliothèque.
+
+### Le backend : ce que tu ne vois pas
+
+C'est le programme qui tourne sur le serveur. Il **reçoit les demandes** du navigateur, **prépare les réponses** (une page, une donnée) et **lit ou enregistre** les données. On peut l'écrire en PHP, en Node.js… ici, en **Python**.
+
+- **Flask** : une bibliothèque Python qui transforme quelques lignes de Python en serveur web.
+- **SQLite** : une base de données tenue dans un seul fichier, pour garder les contacts.
+
+### Qui fait quoi ?
+
+En résumé :
+
+|                             | Frontend                                  | Backend                    |
+|-----------------------------|--------------------------------------------|----------------------------|
+| Où ça tourne ?              | dans le **navigateur**                     | sur le **serveur**         |
+| Langages                    | HTML, CSS, JavaScript                      | Python (ou PHP, Node.js…)  |
+| Outils du tutoriel          | Bootstrap                                  | Flask, SQLite              |
+| Où voir ses messages ?      | la console du navigateur (touche **F12**)  | le **terminal** du serveur |
+| Visible par l'internaute ?  | oui (`Ctrl+U` affiche le code de la page)  | non, jamais                |
+
+```{mermaid}
+%%| fig-cap: "Le frontend et le backend échangent des requêtes et des réponses HTTP."
+%%| fig-width: 6.5
+flowchart LR
+    NAV["FRONTEND<br/>dans le navigateur<br/><br/>HTML : le contenu<br/>CSS + Bootstrap : l'apparence<br/>JavaScript : les réactions"]
+    SRV["BACKEND<br/>sur le serveur<br/><br/>Python + Flask :<br/>prépare les réponses"]
+    DB[("SQLite<br/>contacts.db")]
+    NAV -- "requête HTTP (GET, POST)" --> SRV
+    SRV -- "réponse (HTML, texte, JSON)" --> NAV
+    SRV <--> DB
+```
+
+### L'image du restaurant
+
+- La **salle**, c'est le frontend : ce que la clientèle voit (le décor, la carte, la table).
+- La **cuisine**, c'est le backend : on ne la voit jamais, mais c'est là que les plats sont préparés.
+- Le **bon de commande**, c'est la **requête** : la salle le transmet à la cuisine.
+- Le **plat**, c'est la **réponse** : la cuisine le renvoie en salle.
+- Le **garde-manger**, c'est la base de données.
+
+Attention au piège du vocabulaire : en informatique, le « serveur », c'est **la cuisine**, pas la personne qui apporte les plats !
+
+### Le vocabulaire minimum
+
+- **Navigateur** (ou *client*) : le programme qui demande et affiche les pages (Firefox, Chrome…).
+- **Serveur** : le programme qui attend les demandes et y répond. Ici, ce sera Flask.
+- **Requête** : une demande du navigateur au serveur, par exemple « donne-moi la page d'accueil ».
+- **Réponse** : ce que le serveur renvoie : une page HTML, un texte, des données.
+- **HTTP** : la « langue » de ces échanges. Deux verbes suffisent ici : **GET** (« donne-moi ») et **POST** (« voici des données », pour les formulaires).
+- **URL** : l'adresse demandée. Dans `http://127.0.0.1:5000/api/heure` :
+  - `127.0.0.1` désigne **ton propre ordinateur** (on dit aussi `localhost`) ;
+  - `5000` est le **port**, la « porte » derrière laquelle Flask attend ;
+  - `/api/heure` est le **chemin** : ce qu'on demande.
+- **Code de réponse** : `200` = OK, `404` = introuvable, `500` = erreur dans le code du serveur.
+
+## Le schéma à garder en tête : le navigateur et le serveur
+
+Voici ce qui se passe quand tu ouvres la page de l'heure que tu construiras à l'étape 4 :
+
+```{mermaid}
+%%| fig-cap: "Une page qui se met à jour toute seule : les échanges entre le navigateur et le serveur."
+%%| fig-width: 6.5
+sequenceDiagram
+    autonumber
+    actor U as Toi
+    participant N as Navigateur<br/>(frontend)
+    participant F as Serveur Flask<br/>(backend)
+    participant T as Terminal
+    U->>N: tape l'adresse 127.0.0.1:5000
+    N->>F: requête « GET / »
+    F-->>T: écrit une ligne « GET / 200 »
+    F->>N: réponse : la page HTML (avec son JavaScript)
+    N->>U: affiche la page
+    loop chaque seconde, grâce au JavaScript
+        N->>F: requête « GET /api/heure »
+        F-->>T: écrit une ligne « GET /api/heure 200 »
+        F->>N: réponse : « 14:32:07 »
+        N->>U: change l'heure affichée, sans recharger
+    end
+```
+
+Lecture du schéma :
+
+1. Tu tapes l'adresse : le navigateur envoie une **requête** `GET /` au serveur (flèche 2).
+2. Flask exécute la fonction Python liée à `/` et note la requête dans le **terminal** (flèche 3).
+3. Il renvoie une **réponse** : la page HTML, qui contient aussi du JavaScript (flèche 4).
+4. Le navigateur affiche la page… et lance son JavaScript (flèche 5).
+5. Ce JavaScript envoie une petite requête `GET /api/heure` **chaque seconde**. Le serveur répond juste `14:32:07`, et le JavaScript change l'heure à l'écran **sans recharger la page** (flèches 6 à 9).
+
+### Comment lire une ligne du terminal
+
+Chaque requête reçue par Flask ajoute une ligne dans le terminal :
+
+```text
+127.0.0.1 - - [11/Dec/2026 14:32:07] "GET /api/heure HTTP/1.1" 200 -
+```
+
+| Morceau                   | Signification                                      |
+|---------------------------|----------------------------------------------------|
+| `127.0.0.1`               | **qui** demande : ici, ton propre ordinateur       |
+| `[11/Dec/2026 14:32:07]`  | **quand**                                          |
+| `GET /api/heure`          | **quoi** : le verbe HTTP et le chemin demandé      |
+| `200`                     | **le résultat** : 200 = OK, 404 = introuvable      |
+
+::: {.callout-important title="La règle d'or"}
+**Une requête = une ligne dans le terminal.** Si une ligne apparaît, c'est que le navigateur a demandé quelque chose au serveur. Si rien n'apparaît, le serveur n'a rien reçu.
+:::
+
+## Étape 1 — Créer et utiliser un environnement virtuel
+
+Un **environnement virtuel** (*venv*) est un dossier qui contient un Python « privé » pour ton projet, avec ses propres bibliothèques. On le crée une fois, puis on l'**active** chaque fois qu'on travaille sur le projet.
+
+Ouvre un terminal et tape les commandes une par une. Le texte après `#` est un commentaire : inutile de le taper.
+
+**1. Vérifier Python et installer le module venv** (une seule fois sur l'ordinateur)
+
+```bash
+python3 --version                # affiche par exemple : Python 3.12.3
+sudo apt install python3-venv    # Ubuntu/Debian : venv n'est pas toujours installé
+```
+
+**2. Créer le dossier du projet et l'environnement**
+
+```bash
+mkdir ~/mon_site          # crée le dossier du site, dans ton dossier personnel
+cd ~/mon_site             # entre dedans
+python3 -m venv venv      # crée l'environnement dans un sous-dossier « venv »
+```
+
+**3. L'activer**
+
+```bash
+source venv/bin/activate
+```
+
+Le début de la ligne de commande affiche maintenant `(venv)` : l'environnement est actif.
+
+**4. Installer Flask dedans**
+
+```bash
+pip install flask
+pip list                  # Flask apparaît dans la liste
+```
+
+**5. Le désactiver**, quand tu as fini de travailler
+
+```bash
+deactivate
+```
+
+::: {.callout-warning title="À chaque nouveau terminal"}
+L'activation ne dure que le temps du terminal. Dans un nouveau terminal, il faut recommencer :
+
+```bash
+cd ~/mon_site
+source venv/bin/activate
+```
+
+Si un jour tu vois `ModuleNotFoundError: No module named 'flask'`, c'est presque toujours que l'environnement n'est pas activé.
+:::
+
+::: {.callout-tip title="Avec VS Code"}
+Ouvre le dossier `mon_site` (*Fichier > Ouvrir le dossier*), puis `Ctrl+Maj+P` > **Python: Select Interpreter** > `./venv/bin/python`. Les terminaux que tu ouvriras ensuite dans VS Code activeront l'environnement tout seuls.
+:::
+
+## Étape 2 — Pourquoi un environnement virtuel ?
+
+Pense à **une trousse à outils par projet** : chaque projet a la sienne, avec ses outils dans les bonnes versions, et on ne mélange pas les trousses.
+
+- **Pas de conflit entre projets.** Ton site utilise Flask 3 ; un autre projet peut avoir besoin d'une ancienne version. Chacun la sienne.
+- **On ne touche pas au Python du système.** Linux se sert lui-même de Python : installer n'importe quoi dedans peut le casser. D'ailleurs, sur un Ubuntu ou un Debian récent, `pip install flask` **hors** environnement est refusé avec le message `externally-managed-environment`.
+- **Facile à reproduire.** `pip freeze > requirements.txt` écrit la liste exacte des outils ; sur un autre ordinateur, `pip install -r requirements.txt` réinstalle la même chose.
+- **Facile à nettoyer.** Supprimer le dossier `venv`, c'est tout désinstaller : rien ne traîne ailleurs.
+
+## Étape 3 — Premier serveur Flask : « Hello World »
+
+### Échauffement : Python sait déjà être un serveur
+
+Python contient un petit serveur web. Dans `~/mon_site`, tape :
+
+```bash
+python3 -m http.server 8000
+```
+
+Ouvre <http://127.0.0.1:8000> dans le navigateur : tu vois la liste des fichiers du dossier. Regarde le terminal : **une ligne par requête** ! C'est déjà un vrai serveur web, mais il ne sait que renvoyer des fichiers tels quels. Pour fabriquer des pages à la demande (avec l'heure, des données, des formulaires…), on utilise **Flask**, beaucoup plus pratique. Arrête ce petit serveur avec `Ctrl+C`.
+
+### Le code
+
+Crée le fichier `app.py` dans `~/mon_site` :
+
+```python
+from flask import Flask
+
+app = Flask(__name__)          # on crée l'application web
+
+@app.route("/")                # quand le navigateur demande l'adresse « / »...
+def accueil():
+    print("→ Quelqu'un demande la page d'accueil !")  # s'affiche dans le TERMINAL
+    return "Hello World !"     # ...on lui renvoie ce texte
+
+if __name__ == "__main__":
+    app.run(debug=True)        # démarre le serveur : http://127.0.0.1:5000
+```
+
+Tout Flask tient dans cette idée : **une adresse → une fonction Python → une réponse.** Ici, l'adresse `/` déclenche la fonction `accueil()`, qui renvoie le texte « Hello World ! ».
+
+### Lancer le serveur
+
+Dans le terminal, avec l'environnement activé et dans `~/mon_site` :
+
+```bash
+python app.py
+```
+
+Le terminal affiche :
+
+```text
+ * Serving Flask app 'app'
+ * Debug mode: on
+WARNING: This is a development server. Do not use it in a production deployment. …
+ * Running on http://127.0.0.1:5000
+Press CTRL+C to quit
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 123-456-789
+```
+
+Le serveur est lancé et **il attend** : il ne fait rien tant que personne ne lui demande rien. Le message `WARNING`, en rouge, est normal : ce serveur est fait pour développer, pas pour mettre un site en ligne. Laisse ce terminal ouvert ; pour taper d'autres commandes, ouvre-en un second.
+
+### Observer
+
+Ouvre <http://127.0.0.1:5000> : le navigateur affiche « Hello World ! ». Et dans le terminal :
+
+```text
+→ Quelqu'un demande la page d'accueil !
+127.0.0.1 - - [11/Dec/2026 14:30:12] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [11/Dec/2026 14:30:12] "GET /favicon.ico HTTP/1.1" 404 -
+```
+
+- **Ligne 1** : c'est ton `print`. C'est la preuve que ton code Python s'est exécuté **sur le serveur**, au moment précis où le navigateur a demandé la page. Ce texte n'apparaît **pas** dans le navigateur.
+- **Ligne 2** : la requête `GET /` a reçu la réponse `200` (OK).
+- **Ligne 3** (selon le navigateur) : le navigateur demande aussi, tout seul, `/favicon.ico`, la petite icône de l'onglet. Le site n'en a pas, d'où le `404` (introuvable). C'est normal.
+
+::: {.callout-tip title="Petites expériences (2 minutes)"}
+- Appuie plusieurs fois sur **F5** : une nouvelle ligne par rechargement.
+- Va sur <http://127.0.0.1:5000/nimportequoi> : page *Not Found* et `404` dans le terminal, car aucune fonction n'est liée à cette adresse.
+- Change le texte `"Hello World !"` dans `app.py`, enregistre, puis F5 : grâce à `debug=True`, le serveur a redémarré tout seul.
+- Arrête le serveur (`Ctrl+C`), puis F5 : le navigateur ne trouve plus personne (« Impossible de se connecter »). Relance `python app.py`.
+:::
+
+### Petite doc Flask
+
+Flask est une bibliothèque Python pour fabriquer des sites web. Voici tout ce qui sert dans ce tutoriel :
+
+| Ce que tu écris                         | Ce que ça fait                                                          |
+|-----------------------------------------|-------------------------------------------------------------------------|
+| `app = Flask(__name__)`                 | crée l'application (une fois, en haut du fichier)                       |
+| `@app.route("/contact")`                | « quand on demande /contact, exécute la fonction juste en dessous »     |
+| `return "du texte"`                     | renvoie du texte (ou du HTML) au navigateur                             |
+| `return render_template("page.html")`   | renvoie le fichier `templates/page.html`                                |
+| `return {"cle": "valeur"}`              | renvoie des **données** au format JSON (pour le JavaScript)             |
+| `methods=["GET", "POST"]`               | la route accepte aussi les envois de formulaire                         |
+| `request.form["nom"]`                   | lit le champ `nom` envoyé par un formulaire                             |
+| `print(...)`                            | écrit dans le **terminal**, jamais dans le navigateur                   |
+| `app.run(debug=True)`                   | démarre le serveur ; `debug=True` = redémarrage automatique et erreurs détaillées |
+
+Voici le rangement des fichiers que tu auras à la fin :
+
+```text
+mon_site/
+├── venv/              l'environnement virtuel (on n'y touche pas)
+├── app.py             le BACKEND : les routes Python
+├── contacts.db        la base SQLite (créée toute seule à l'étape 7)
+└── templates/         le FRONTEND : les pages HTML (ce nom de dossier est obligatoire)
+    ├── index.html
+    ├── cpu.html
+    ├── contact.html
+    └── contacts.html
+```
+
+La documentation officielle, en anglais : <https://flask.palletsprojects.com>
+
+## Étape 4 — Une page qui affiche l'heure, puis du JavaScript qui la redemande
+
+### 4a. Le serveur écrit l'heure dans la page
+
+Dans `~/mon_site`, crée un dossier `templates`, et dedans le fichier `index.html` :
+
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Quelle heure est-il ?</title>
+</head>
+<body>
+  <h1>Heure du serveur</h1>
+  <p id="heure">{{ heure }}</p>
+</body>
+</html>
+```
+
+`{{{ heure }}}` est un **trou** que Flask remplira avant d'envoyer la page. L'`id="heure"` servira au JavaScript, juste après.
+
+Puis remplace tout le contenu de `app.py` par :
+
+```python
+from datetime import datetime
+from flask import Flask, render_template
+
+app = Flask(__name__)
+
+@app.route("/")
+def accueil():
+    heure = datetime.now().strftime("%H:%M:%S")   # ex. "14:32:07"
+    print(f"→ On me demande la page d'accueil, il est {heure}")
+    # on remplit le trou {{ heure }} de la page, puis on l'envoie
+    return render_template("index.html", heure=heure)
+
+if __name__ == "__main__":
+    app.run(debug=True)
+```
+
+::: {.callout-note title="À observer"}
+- Ouvre <http://127.0.0.1:5000> : l'heure s'affiche… mais **elle ne bouge pas**.
+- Appuie sur **F5** : l'heure change, et une ligne `GET /` apparaît dans le terminal. Chaque rechargement = une nouvelle requête = une nouvelle page fabriquée par le serveur.
+- Fais **Ctrl+U** (code source de la page) : le navigateur a reçu `<p id="heure">14:32:07</p>`, et non `{{{ heure }}}`. Le trou a été rempli **côté serveur**, avant l'envoi.
+:::
+
+C'est le web « à l'ancienne », qu'on appelle parfois le *web 1.0* : pour avoir une information à jour, il faut recharger toute la page.
+
+### 4b. Le JavaScript redemande l'heure chaque seconde (web 2.0)
+
+L'idée : la page reste affichée, et un petit programme **qui tourne dans le navigateur**, le JavaScript, demande l'heure au serveur toutes les secondes.
+
+**Côté serveur : une adresse qui renvoie juste l'heure.** Ajoute ce bloc dans `app.py`, juste au-dessus de la ligne `if __name__ == "__main__":`
+
+```python
+@app.route("/api/heure")
+def api_heure():
+    heure = datetime.now().strftime("%H:%M:%S")
+    print(f"→ Le JavaScript me demande l'heure, je réponds {heure}")
+    return heure          # juste le texte, pas une page entière
+```
+
+Teste-la directement : <http://127.0.0.1:5000/api/heure> affiche juste `14:32:07`. Ce n'est pas une page, c'est une **donnée**. Par convention, on range ces adresses « à données » sous `/api/...` : c'est ce qu'on appelle une **API**.
+
+**Côté navigateur : le script qui demande.** Dans `templates/index.html`, ajoute ce bloc juste avant la ligne `</body>` :
+
+```html
+<script>
+  // Demande l'heure au serveur, puis l'affiche dans la page
+  async function mettreAJourHeure() {
+    const reponse = await fetch("/api/heure");      // 1. requête au serveur
+    const heure = await reponse.text();             // 2. lecture de la réponse
+    document.getElementById("heure").textContent = heure;   // 3. affichage
+    console.log("Heure reçue du serveur :", heure); // visible avec F12 > Console
+  }
+
+  setInterval(mettreAJourHeure, 1000);  // toutes les 1000 ms = chaque seconde
+</script>
+```
+
+Retiens les trois temps : **1.** on envoie une requête avec `fetch`, **2.** on lit la réponse, **3.** on remplace le texte de l'élément `id="heure"`. Et `setInterval` recommence tout ça chaque seconde.
+
+::: {.callout-important title="À observer : le cœur du tutoriel"}
+Recharge la page une fois (F5), puis ne touche plus à rien.
+
+- **Dans la page** : l'heure avance toute seule, sans recharger.
+- **Dans le terminal** : deux nouvelles lignes **chaque seconde**.
+
+```text
+→ Le JavaScript me demande l'heure, je réponds 14:32:07
+127.0.0.1 - - [11/Dec/2026 14:32:07] "GET /api/heure HTTP/1.1" 200 -
+→ Le JavaScript me demande l'heure, je réponds 14:32:08
+127.0.0.1 - - [11/Dec/2026 14:32:08] "GET /api/heure HTTP/1.1" 200 -
+```
+
+- **Dans le navigateur, avec la touche F12** :
+  - onglet **Réseau** : une requête `heure` par seconde. Clique sur l'une d'elles, puis sur l'onglet **Réponse** : `14:32:07` ;
+  - onglet **Console** : les messages `Heure reçue du serveur : 14:32:07`.
+:::
+
+Deux programmes, donc deux endroits pour lire leurs messages :
+
+|                   | `print(...)` dans `app.py`   | `console.log(...)` dans la page             |
+|-------------------|------------------------------|---------------------------------------------|
+| Qui l'exécute ?   | le **serveur** (backend)     | le **navigateur** (frontend)                |
+| Où le lire ?      | dans le **terminal**         | dans la **console** du navigateur (F12)     |
+
+::: {.callout-tip title="L'expérience qui fait tout comprendre"}
+Arrête le serveur (`Ctrl+C`) en laissant la page ouverte :
+
+- la page est toujours là, puisqu'elle est déjà dans le navigateur… mais l'heure **se fige** ;
+- dans la console (F12), des erreurs rouges apparaissent (`Failed to fetch` ou `NetworkError`) : le JavaScript appelle, mais plus personne ne répond.
+
+Relance `python app.py` : l'heure repart toute seule.
+:::
+
+C'est ça, le **web 2.0** : la page est chargée une seule fois, puis le JavaScript échange de petites données avec le serveur, en arrière-plan. Les messageries, les notifications, les cartes qu'on fait glisser… fonctionnent toutes comme ça.
+
+## Étape 5 — La même page, en plus joli, avec Bootstrap
+
+Bootstrap est une **feuille de style toute prête** (du CSS). On l'ajoute avec **une seule ligne**, puis on donne aux éléments des **noms de classes** (`class="card"`, `class="badge"`…) qui leur appliquent un style. En prime, Bootstrap est *responsive* : la page s'adapte à la taille de l'écran.
+
+Remplace tout le contenu de `templates/index.html` par :
+
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quelle heure est-il ?</title>
+  <!-- Bootstrap : une seule ligne, et tout le style est disponible -->
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+
+  <nav class="navbar bg-primary" data-bs-theme="dark">
+    <div class="container">
+      <span class="navbar-brand">Mon site</span>
+    </div>
+  </nav>
+
+  <main class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm text-center">
+          <div class="card-header">Heure du serveur</div>
+          <div class="card-body">
+            <p id="heure" class="display-4 fw-bold text-primary">{{ heure }}</p>
+            <span class="badge text-bg-success">mise à jour chaque seconde</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // le même script qu'à l'étape 4 : Bootstrap ne change rien au JavaScript
+    async function mettreAJourHeure() {
+      const reponse = await fetch("/api/heure");
+      const heure = await reponse.text();
+      document.getElementById("heure").textContent = heure;
+      console.log("Heure reçue du serveur :", heure);
+    }
+    setInterval(mettreAJourHeure, 1000);
+  </script>
+</body>
+</html>
+```
+
+`app.py` ne change pas, le JavaScript non plus : **Bootstrap ne touche qu'à l'apparence.**
+
+![Le résultat de l'étape 5 : la même heure, mise en forme par Bootstrap.](images/etape5.png){width=85%}
+
+Les classes utilisées :
+
+| Classe                                          | Effet                                                                     |
+|-------------------------------------------------|---------------------------------------------------------------------------|
+| `navbar bg-primary`                             | une barre de titre bleue                                                  |
+| `container`                                     | centre le contenu, avec des marges                                        |
+| `row` + `col-md-6 col-lg-4`                     | la **grille responsive** : toute la largeur sur téléphone, la moitié sur tablette, un tiers sur grand écran |
+| `card`, `card-header`, `card-body`              | une « carte » encadrée, avec un en-tête                                   |
+| `display-4 fw-bold text-primary`                | un texte très gros, gras et bleu                                          |
+| `badge text-bg-success`                         | une petite étiquette verte                                                |
+| `bg-light`, `shadow-sm`, `py-5`, `text-center`  | fond gris clair, ombre légère, marges en haut et en bas, texte centré     |
+
+::: {.callout-note title="À observer"}
+- Rétrécis la fenêtre du navigateur, ou passe en mode téléphone (F12, puis `Ctrl+Maj+M`) : la carte s'adapte.
+- F12 > **Réseau**, puis F5 : le fichier `bootstrap.min.css` est téléchargé depuis `cdn.jsdelivr.net`, **un autre serveur que le tien**. C'est pour ça qu'il n'apparaît pas dans ton terminal : une page peut assembler des fichiers venus de plusieurs serveurs.
+:::
+
+Pour aller plus loin, la documentation de Bootstrap (<https://getbootstrap.com/docs/5.3/>) montre des exemples de boutons, de formulaires, de menus… On copie l'exemple, on le colle dans sa page, et c'est tout.
+
+## Étape 6 — Un bouton qui affiche les infos du processeur
+
+Sous Linux, le fichier `/proc/cpuinfo` décrit le processeur. Jettes-y un œil :
+
+```bash
+head -20 /proc/cpuinfo
+```
+
+Le plan :
+
+1. **Backend** : une adresse `/api/cpu` lit ce fichier et renvoie quelques informations au format **JSON**.
+2. **Frontend** : une page avec un bouton et quelques lignes de **JavaScript**. Au clic, le JavaScript interroge `/api/cpu` et affiche le résultat.
+
+::: {.callout-note title="Le même principe qu'à l'étape 4"}
+Rien de nouveau côté JavaScript : `fetch` envoie une requête au serveur, puis `getElementById` remplace du texte dans la page. Seules deux choses changent :
+
+- la requête part **au clic** sur un bouton (`onclick`), et non plus chaque seconde (`setInterval`) ;
+- le serveur renvoie **plusieurs informations d'un coup**, au format JSON.
+:::
+
+### Le backend : deux routes de plus
+
+Ajoute ce bloc dans `app.py`, au-dessus de la ligne `if __name__ == "__main__":`
+
+```python
+@app.route("/cpu")
+def page_cpu():
+    return render_template("cpu.html")        # la page avec le bouton
+
+@app.route("/api/cpu")
+def api_cpu():
+    print("→ On me demande les infos CPU : je lis le fichier /proc/cpuinfo")
+    infos = {}
+    with open("/proc/cpuinfo") as fichier:
+        # chaque ligne ressemble à « model name : Intel Core i5 »
+        for ligne in fichier:
+            if ":" in ligne:
+                nom, valeur = ligne.split(":", 1)    # on coupe autour du « : »
+                infos[nom.strip()] = valeur.strip()
+    # on renvoie 4 infos ; Flask transforme ce dictionnaire en JSON
+    return {
+        "modele": infos.get("model name", "inconnu"),
+        "coeurs": infos.get("cpu cores", "inconnu"),
+        "frequence": infos.get("cpu MHz", "inconnue"),
+        "cache": infos.get("cache size", "inconnu"),
+    }
+```
+
+Pas besoin de comprendre chaque ligne : retiens que la fonction **lit un fichier du serveur** et renvoie 4 informations.
+
+Teste-la directement : <http://127.0.0.1:5000/api/cpu> affiche par exemple :
+
+```json
+{
+  "cache": "33792 KB",
+  "coeurs": "20",
+  "frequence": "800.527",
+  "modele": "Intel(R) Core(TM) i7-14700"
+}
+```
+
+C'est du **JSON**, le format standard pour échanger des données entre le backend et le frontend. Il ressemble à un dictionnaire Python et, côté JavaScript, il devient un objet : la clé `"modele"` du Python se lit `cpu.modele` en JavaScript.
+
+### Le frontend : la page avec le bouton
+
+Crée le fichier `templates/cpu.html` :
+
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Infos CPU</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+  <main class="container py-5" style="max-width: 640px">
+    <div class="card card-body shadow-sm">
+      <h1 class="h4 mb-3">Mon processeur</h1>
+
+      <!-- onclick : au clic, le navigateur exécute la fonction chargerCpu() -->
+      <button class="btn btn-primary mb-3" onclick="chargerCpu()">
+        Afficher les infos CPU
+      </button>
+
+      <ul class="list-group">
+        <li class="list-group-item">Modèle : <span id="modele">?</span></li>
+        <li class="list-group-item">Cœurs : <span id="coeurs">?</span></li>
+        <li class="list-group-item">Fréquence : <span id="frequence">?</span> MHz</li>
+        <li class="list-group-item">Cache : <span id="cache">?</span></li>
+      </ul>
+    </div>
+  </main>
+
+  <script>
+    // Demande les infos au serveur, puis remplace les « ? » de la page
+    async function chargerCpu() {
+      const reponse = await fetch("/api/cpu");   // 1. requête au serveur
+      const cpu = await reponse.json();          // 2. lecture du JSON
+      // 3. affichage : chaque valeur reçue va dans l'élément qui a le même id
+      document.getElementById("modele").textContent = cpu.modele;
+      document.getElementById("coeurs").textContent = cpu.coeurs;
+      document.getElementById("frequence").textContent = cpu.frequence;
+      document.getElementById("cache").textContent = cpu.cache;
+      console.log("Infos reçues du serveur :", cpu);  // visible avec F12 > Console
+    }
+  </script>
+</body>
+</html>
+```
+
+Les idées à retenir :
+
+| Dans le code                     | Ce que ça veut dire                                                   |
+|----------------------------------|-----------------------------------------------------------------------|
+| `onclick="chargerCpu()"`         | au clic sur le bouton, le navigateur exécute la fonction `chargerCpu` |
+| `<span id="modele">?</span>`     | l'emplacement où le JavaScript écrira le modèle                       |
+| `await reponse.json()`           | transforme le JSON reçu en objet JavaScript, rangé dans `cpu`         |
+| `cpu.modele`                     | la valeur `"modele"` envoyée par le serveur                           |
+
+![Le résultat de l'étape 6, après un clic sur le bouton.](images/etape6.png){width=85%}
+
+::: {.callout-note title="À observer"}
+- Ouvre <http://127.0.0.1:5000/cpu> : la liste affiche des « ? ». Clique : les « ? » sont remplacés par les vraies valeurs.
+- Dans le terminal : une requête `GET /api/cpu` **à chaque clic**, avec ton message `print`.
+- F12 > **Réseau** > clique sur la requête `cpu` > **Réponse** : le JSON reçu par le JavaScript.
+- F12 > **Console** : le message `Infos reçues du serveur`. Clique dessus pour voir les quatre valeurs.
+:::
+
+## Étape 7 — Ton site : enregistrer les contacts avec SQLite
+
+Dernière brique : un **formulaire de contact** dont les messages sont gardés dans une **base de données**. SQLite est une base de données entière, tenue dans **un seul fichier** (`contacts.db`). Python sait l'utiliser sans rien installer, avec le module `sqlite3`.
+
+```{mermaid}
+%%| fig-cap: "Le trajet d'un message de contact, du formulaire jusqu'à la base de données."
+%%| fig-width: 6.5
+sequenceDiagram
+    actor I as Internaute
+    participant N as Navigateur
+    participant F as Flask (app.py)
+    participant D as SQLite (contacts.db)
+    I->>N: remplit le formulaire, clique « Envoyer »
+    N->>F: POST /contact (nom, email, message)
+    F->>D: INSERT INTO contacts ...
+    F->>N: page « Merci »
+    I->>N: ouvre la page /contacts
+    N->>F: GET /contacts
+    F->>D: SELECT * FROM contacts
+    D->>F: les messages enregistrés
+    F->>N: page avec le tableau
+```
+
+Deux nouveautés :
+
+- le formulaire envoie ses données avec une requête **POST** (« voici des données ») au lieu de **GET** (« donne-moi ») ;
+- le serveur les range dans la base avec une commande SQL `INSERT`, et les relit avec `SELECT`.
+
+### Le backend : `app.py` complet
+
+Plusieurs morceaux changent (le début du fichier, et deux routes en plus) : remplace donc **tout** `app.py` par cette version finale. Elle regroupe le travail des étapes 3 à 7.
+
+```python
+import sqlite3
+from datetime import datetime
+from flask import Flask, render_template, request
+
+app = Flask(__name__)
+
+# --- La base de données : un simple fichier, contacts.db ---
+connexion = sqlite3.connect("contacts.db")     # ouvre (ou crée) le fichier
+connexion.execute(
+    "CREATE TABLE IF NOT EXISTS contacts (nom TEXT, email TEXT, message TEXT)"
+)
+connexion.close()
+
+# --- Les pages (le serveur renvoie du HTML) ---
+
+@app.route("/")
+def accueil():
+    heure = datetime.now().strftime("%H:%M:%S")   # ex. "14:32:07"
+    print(f"→ On me demande la page d'accueil, il est {heure}")
+    # on remplit le trou {{ heure }} de la page, puis on l'envoie
+    return render_template("index.html", heure=heure)
+
+@app.route("/cpu")
+def page_cpu():
+    return render_template("cpu.html")        # la page avec le bouton
+
+@app.route("/contact", methods=["GET", "POST"])
+def contact():
+    if request.method == "POST":               # le formulaire vient d'être envoyé
+        nom = request.form["nom"]
+        email = request.form["email"]
+        message = request.form["message"]
+        print(f"→ Message reçu de {nom} : je l'enregistre dans contacts.db")
+        connexion = sqlite3.connect("contacts.db")
+        connexion.execute(
+            "INSERT INTO contacts VALUES (?, ?, ?)", (nom, email, message)
+        )
+        connexion.commit()                     # valide l'écriture dans le fichier
+        connexion.close()
+        return render_template("contact.html", merci=True)
+    return render_template("contact.html", merci=False)   # simple visite (GET)
+
+@app.route("/contacts")
+def liste_contacts():
+    connexion = sqlite3.connect("contacts.db")
+    contacts = connexion.execute("SELECT * FROM contacts").fetchall()
+    connexion.close()
+    print(f"→ On me demande la liste : {len(contacts)} contact(s) dans la base")
+    return render_template("contacts.html", contacts=contacts)
+
+# --- Les API (le serveur renvoie des données, pour le JavaScript) ---
+
+@app.route("/api/heure")
+def api_heure():
+    heure = datetime.now().strftime("%H:%M:%S")
+    print(f"→ Le JavaScript me demande l'heure, je réponds {heure}")
+    return heure          # juste le texte, pas une page entière
+
+@app.route("/api/cpu")
+def api_cpu():
+    print("→ On me demande les infos CPU : je lis le fichier /proc/cpuinfo")
+    infos = {}
+    with open("/proc/cpuinfo") as fichier:
+        # chaque ligne ressemble à « model name : Intel Core i5 »
+        for ligne in fichier:
+            if ":" in ligne:
+                nom, valeur = ligne.split(":", 1)    # on coupe autour du « : »
+                infos[nom.strip()] = valeur.strip()
+    # on renvoie 4 infos ; Flask transforme ce dictionnaire en JSON
+    return {
+        "modele": infos.get("model name", "inconnu"),
+        "coeurs": infos.get("cpu cores", "inconnu"),
+        "frequence": infos.get("cpu MHz", "inconnue"),
+        "cache": infos.get("cache size", "inconnu"),
+    }
+
+if __name__ == "__main__":
+    app.run(debug=True)
+```
+
+Les nouveautés : `import sqlite3` et `request` en haut, la création de la table, et les routes `/contact` et `/contacts`. Dans les commandes SQL, les `?` sont remplacés par les valeurs : c'est la manière sûre d'écrire dans une base.
+
+### Le frontend : deux pages
+
+Le formulaire, dans `templates/contact.html` :
+
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+  <main class="container py-5" style="max-width: 640px">
+    <h1 class="mb-4">Me contacter</h1>
+
+    {% if merci %}
+      <div class="alert alert-success">Merci, votre message est bien enregistré !</div>
+    {% endif %}
+
+    <!-- method="post" : les champs partent vers le serveur dans une requête POST -->
+    <form method="post" action="/contact" class="card card-body shadow-sm">
+      <label class="form-label">Nom</label>
+      <input name="nom" class="form-control mb-3" required>
+
+      <label class="form-label">Email</label>
+      <input name="email" type="email" class="form-control mb-3" required>
+
+      <label class="form-label">Message</label>
+      <textarea name="message" rows="4" class="form-control mb-3" required></textarea>
+
+      <button class="btn btn-primary">Envoyer</button>
+    </form>
+  </main>
+</body>
+</html>
+```
+
+`{% if merci %} ... {% endif %}` : Flask n'affiche le bandeau vert que si `merci` vaut `True`, c'est-à-dire juste après un envoi.
+
+La liste des messages reçus, dans `templates/contacts.html` :
+
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contacts reçus</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+  <main class="container py-5">
+    <h1 class="mb-4">Contacts reçus</h1>
+    <table class="table table-striped shadow-sm">
+      <tr><th>Nom</th><th>Email</th><th>Message</th></tr>
+      {% for nom, email, message in contacts %}
+        <tr><td>{{ nom }}</td><td>{{ email }}</td><td>{{ message }}</td></tr>
+      {% endfor %}
+    </table>
+  </main>
+</body>
+</html>
+```
+
+`{% for ... %} ... {% endfor %}` : Flask répète la ligne du tableau pour chaque contact trouvé dans la base.
+
+::: {.callout-note title="À observer"}
+- Ouvre <http://127.0.0.1:5000/contact>, remplis le formulaire et envoie. Dans le terminal :
+
+  ```text
+  → Message reçu de Camille : je l'enregistre dans contacts.db
+  127.0.0.1 - - [11/Dec/2026 14:40:03] "POST /contact HTTP/1.1" 200 -
+  ```
+
+  Cette fois, c'est un **POST** : le navigateur **envoie** des données.
+- F12 > **Réseau** > requête `contact` > onglet **Requête** (Firefox) ou **Charge utile** (Chrome) : on voit le nom, l'email et le message partir vers le serveur.
+- Ouvre <http://127.0.0.1:5000/contacts> : le message est dans la liste.
+- Arrête le serveur, relance-le, retourne sur `/contacts` : **les messages sont toujours là**. Ils sont dans le fichier `contacts.db`, pas dans la mémoire du programme.
+:::
+
+![Le formulaire, juste après un envoi.](images/etape7_form.png){width=75%}
+
+![La page /contacts : les messages relus dans la base.](images/etape7_liste.png){width=85%}
+
+::: {.callout-warning title="Sur un vrai site"}
+Ici, n'importe qui pourrait ouvrir `/contacts` et lire tous les messages. Sur un site en ligne, cette page doit être protégée par un mot de passe.
+:::
+
+### À toi de jouer : construis ton site
+
+Tu as maintenant toutes les briques. Pour construire ton propre site :
+
+1. **Fais la liste de tes pages** (par exemple : Accueil, À propos, Contact). Pour chaque page : un fichier dans `templates/` et une route dans `app.py`.
+2. **Ajoute un menu** en haut de chaque page, juste après `<body>`, pour passer de l'une à l'autre :
+
+```html
+<nav class="navbar navbar-expand bg-primary" data-bs-theme="dark">
+  <div class="container">
+    <a class="navbar-brand" href="/">Mon site</a>
+    <div class="navbar-nav">
+      <a class="nav-link" href="/">Accueil</a>
+      <a class="nav-link" href="/cpu">Processeur</a>
+      <a class="nav-link" href="/contact">Contact</a>
+    </div>
+  </div>
+</nav>
+```
+
+3. **Pioche dans la documentation de Bootstrap** : cartes, carrousels d'images, boutons, pied de page…
+4. **Garde le réflexe des deux fenêtres** : à chaque clic, demande-toi « quelle requête part ? qui lui répond ? », et vérifie-le dans le terminal et avec F12.
+
+{{< pagebreak >}}
+
+## Mémo
+
+Cette fiche résume tout le tutoriel : garde-la à côté de toi quand tu travailles sur ton site.
+
+### Les commandes
+
+Les commandes à garder sous la main :
+
+| Pour…                                              | Commande                                           |
+|----------------------------------------------------|----------------------------------------------------|
+| aller dans le projet et activer l'environnement    | `cd ~/mon_site` puis `source venv/bin/activate`    |
+| installer une bibliothèque                         | `pip install flask`                                |
+| lancer le serveur                                  | `python app.py`                                    |
+| arrêter le serveur                                 | `Ctrl+C` dans son terminal                         |
+| quitter l'environnement                            | `deactivate`                                       |
+
+### Les adresses de ton site
+
+Chaque adresse correspond à une route de `app.py` :
+
+| Adresse       | Ce qu'elle renvoie                                  | Qui la demande ?                 |
+|----------------|-----------------------------------------------------|----------------------------------|
+| `/`            | la page de l'heure (HTML)                           | toi, en tapant l'adresse         |
+| `/api/heure`   | un simple texte, par exemple `14:32:07`             | le JavaScript, chaque seconde    |
+| `/cpu`         | la page du processeur (HTML)                        | toi                              |
+| `/api/cpu`     | des données JSON                                    | le JavaScript, à chaque clic     |
+| `/contact`     | le formulaire (GET), puis l'enregistrement (POST)   | toi, puis le formulaire          |
+| `/contacts`    | la liste des messages (HTML)                        | toi                              |
+
+### Où regarder ?
+
+Selon la question que tu te poses :
+
+| Question                                                 | Où regarder                                            |
+|-----------------------------------------------------------|--------------------------------------------------------|
+| Mon code Python s'est-il exécuté ?                        | le **terminal** (les `print` et les lignes de requêtes) |
+| Quelle requête est partie, et qu'a répondu le serveur ?   | **F12 > Réseau**                                       |
+| Mon JavaScript a-t-il une erreur ?                        | **F12 > Console**                                      |
+| Qu'a reçu exactement le navigateur ?                      | **Ctrl+U** (code source de la page)                    |
+
+### Dépannage
+
+Les erreurs les plus fréquentes, et quoi faire :
+
+| Symptôme                                        | Cause probable                                  | Solution                                                       |
+|--------------------------------------------------|-------------------------------------------------|----------------------------------------------------------------|
+| `ModuleNotFoundError: No module named 'flask'`   | l'environnement n'est pas activé                | `source venv/bin/activate`                                     |
+| `IndentationError`                               | les espaces en début de ligne sont décalés      | en Python, l'alignement compte : aligne le bloc comme dans le tutoriel |
+| `TemplateNotFound: index.html`                   | dossier mal nommé ou mal placé                  | il doit s'appeler `templates` et être à côté de `app.py`       |
+| `Address already in use`                         | un serveur tourne déjà sur le port 5000         | `Ctrl+C` dans l'autre terminal                                 |
+| `404` dans le terminal                           | aucune route pour cette adresse                 | vérifier l'orthographe dans `@app.route(...)`                  |
+| `500` et une page d'erreur                       | erreur dans le code Python                      | lire le message en bas de la page d'erreur, ou dans le terminal |
+| la page n'a pas changé                           | le navigateur a gardé l'ancienne version        | `Ctrl+F5`                                                      |
+| le bouton ne fait rien                           | erreur dans le JavaScript                       | F12 > Console : le message indique la ligne fautive            |
